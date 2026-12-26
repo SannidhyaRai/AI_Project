@@ -75,6 +75,27 @@ export interface Review {
   moves: MoveReview[]; // the human's moves only
 }
 
+export interface ChatMessage {
+  role: "player" | "coach";
+  text: string;
+}
+
+export interface ChatRequest {
+  question: string;
+  selected_move?: number | null; // the player's move on screen, starting at 1
+  history?: ChatMessage[]; // earlier messages, oldest first
+}
+
+export interface ToolUse {
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export interface ChatReply {
+  answer: string;
+  tools_used: ToolUse[]; // what the coach looked up before answering
+}
+
 export interface NewGameRequest {
   rows?: number;
   cols?: number;
@@ -118,6 +139,8 @@ export const api = {
   hint: (id: string) => request<Hint>(`/games/${id}/hint`),
   danger: (id: string) => request<Danger>(`/games/${id}/danger`),
   review: (id: string) => request<Review>(`/games/${id}/review`),
+  chat: (id: string, req: ChatRequest) =>
+    request<ChatReply>(`/games/${id}/chat`, { method: "POST", body: JSON.stringify(req) }),
   playerGames: (playerId: string, limit = 20) =>
     request<GameSummary[]>(`/players/${encodeURIComponent(playerId)}/games?limit=${limit}`),
   stats: (playerId: string) =>

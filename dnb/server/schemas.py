@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class NewGameRequest(BaseModel):
@@ -97,3 +97,24 @@ class MoveReviewOut(BaseModel):
 class ReviewOut(BaseModel):
     game_id: str
     moves: list[MoveReviewOut]  # the human's moves only
+
+
+class ChatMessage(BaseModel):
+    role: Literal["player", "coach"]
+    text: str = Field(max_length=2000)
+
+
+class ChatRequest(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    selected_move: int | None = Field(None, ge=1)  # the player's move on screen, starting at 1
+    history: list[ChatMessage] = Field(default=[], max_length=20)  # earlier messages, oldest first
+
+
+class ToolUse(BaseModel):
+    name: str
+    args: dict[str, Any]
+
+
+class ChatOut(BaseModel):
+    answer: str
+    tools_used: list[ToolUse]  # what the coach looked up before answering

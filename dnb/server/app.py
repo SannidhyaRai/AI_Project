@@ -9,6 +9,7 @@ With DNB_SERVE_WEB=1 the built web app (web/dist) is served too, so the demo nee
 
 from __future__ import annotations
 
+import logging
 import os
 import threading
 import uuid
@@ -21,14 +22,18 @@ from fastapi import APIRouter, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
 
 from dnb.bots import BOTS, Bot, make_bot
+from dnb.coach import chat
 from dnb.coach.explain import explain_mistakes
 from dnb.coach.hints import dangerous_moves, hint
 from dnb.coach.review import review_game
+from dnb.coach.tools import GameTools
 from dnb.difficulty.levels import LEVELS
 from dnb.difficulty.stats import compute_stats
 from dnb.engine import GameState, IllegalMoveError
 from dnb.server import db
 from dnb.server.schemas import (
+    ChatOut,
+    ChatRequest,
     DangerOut,
     GameOut,
     GameSummaryOut,
@@ -40,7 +45,10 @@ from dnb.server.schemas import (
     PlayedMove,
     PlayerStatsOut,
     ReviewOut,
+    ToolUse,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -62,6 +70,9 @@ GAMES: dict[str, Session] = {}
 # two requests arriving together, which React StrictMode does in dev.
 REVIEWS: dict[str, ReviewOut] = {}
 REVIEW_LOCK = threading.Lock()
+
+# The reviewed moves plus the chat coach's lookups, shared by the review and the chat.
+GAME_TOOLS: dict[str, GameTools] = {}
 
 app = FastAPI(title="Dots and Boxes AI")
 api = APIRouter(prefix="/api")
@@ -247,12 +258,20 @@ def get_danger(game_id: str) -> DangerOut:
     return DangerOut(edges=dangerous_moves(_get(game_id).state))
 
 
+def _game_tools(game_id: str) -> GameTools:
+    """Call with REVIEW_LOCK held, so a game's moves are only analysed once."""
+    if game_id not in GAME_TOOLS:
+        rows, cols, moves, human = _finished_game(game_id)
+        reviews = review_game(rows, cols, moves, human)
+        GAME_TOOLS[game_id] = GameTools(rows, cols, moves, human, reviews)
+    return GAME_TOOLS[game_id]
+
+
 @api.get("/games/{game_id}/review")
 def get_review(game_id: str) -> ReviewOut:
     with REVIEW_LOCK:
         if game_id not in REVIEWS:
-            rows, cols, moves, human = _finished_game(game_id)
-            reviews = review_game(rows, cols, moves, human)
+            reviews = _game_tools(game_id).reviews
             explanations = explain_mistakes(reviews)
             REVIEWS[game_id] = ReviewOut(
                 game_id=game_id,
@@ -261,6 +280,28 @@ def get_review(game_id: str) -> ReviewOut:
                 ],
             )
         return REVIEWS[game_id]
+
+
+@api.post("/games/{game_id}/chat")
+def ask_coach(game_id: str, req: ChatRequest) -> ChatOut:
+    with REVIEW_LOCK:
+        tools = _game_tools(game_id)
+    if req.selected_move is not None and req.selected_move > len(tools.reviews):
+        raise HTTPException(400, f"you only made {len(tools.reviews)} moves")
+    history = [chat.Message(m.role, m.text) for m in req.history]
+    try:
+        reply = chat.answer(req.question, tools, history, req.selected_move)
+    except chat.ChatUnavailableError as e:
+        raise HTTPException(503, str(e)) from e
+    except Exception as e:  # the LLM call: network, timeout, quota, bad key
+        logger.exception("chat coach failed")
+        if getattr(e, "code", None) == 429:
+            raise HTTPException(429, "The coach is busy. Try again in a minute.") from e
+        raise HTTPException(502, "The coach couldn't answer. Try again.") from e
+    return ChatOut(
+        answer=reply.answer,
+        tools_used=[ToolUse(name=c.name, args=c.args) for c in reply.tools_used],
+    )
 
 
 @api.get("/players/{player_id}/games")

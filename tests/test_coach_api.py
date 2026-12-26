@@ -8,7 +8,7 @@ from dnb.bots import Bot
 from dnb.coach import review as review_module
 from dnb.engine import GameState
 from dnb.server import app as app_module
-from dnb.server.app import GAMES, REVIEWS, app
+from dnb.server.app import GAME_TOOLS, GAMES, REVIEWS, app
 
 client = TestClient(app)
 
@@ -104,6 +104,7 @@ def test_review_works_after_a_server_restart():
     before = client.get(f"/api/games/{game['id']}/review").json()
     GAMES.clear()
     REVIEWS.clear()
+    GAME_TOOLS.clear()
     assert client.get(f"/api/games/{game['id']}/review").json() == before
 
 

@@ -72,6 +72,7 @@ Bots are created from text specs: `"random"`, `"greedy:randomness=0.3"`, `"minim
 | GET  | `/api/games/{id}/hint` | P4 + P5 | working (best move, needs a bot search) |
 | GET  | `/api/games/{id}/danger` | P4 + P5 | working (no search, cheap enough for every turn) |
 | GET  | `/api/games/{id}/review` | P4 + P5 | working (finished games, cached per game) |
+| POST | `/api/games/{id}/chat` | P5 | working (finished games; 503 without a Gemini key, 429 past its limits) |
 | GET  | `/api/players/{id}/games` | P5 | working (recent finished games, newest first, `?limit=`) |
 | GET  | `/api/players/{id}/stats` | P3 + P5 | wired: returns 501 until `compute_stats` is implemented |
 
@@ -94,3 +95,15 @@ and `GeminiProvider` (used when `GEMINI_API_KEY` is set in `.env`). The prompt o
 **facts computed by the review** (which move, which better move, how many boxes it gave away), so
 the LLM rephrases what happened rather than analysing the game itself. If the call fails or the
 answer contradicts those facts, a template sentence built from the same facts is shown instead.
+
+## Chat coach
+
+`dnb/coach/chat.py` is an agent: Gemini gets the player's question plus four read-only tools from
+`dnb/coach/tools.py` (`get_game_summary`, `review_move`, `try_line`, `get_safe_lines`). It asks for
+the tools it needs, we run them on the engine, the review and the coach bot, and it answers from
+the results. At most 6 tool calls are made per question.
+
+- **No state on the server:** the web app sends the earlier messages with each question.
+- **Tests** use a scripted model, never a real LLM.
+- **Quality** is measured with `dnb/coach/chat_eval.py`: tool choice is checked automatically,
+  answers are checked against the facts.
