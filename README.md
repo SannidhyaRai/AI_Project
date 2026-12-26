@@ -31,6 +31,9 @@ Semester project at Shiv Nadar University by a team of five. Original brief:
 - **Explanations:** for the biggest mistakes, Gemini writes a one or two sentence explanation
   using only facts from the review. If the call fails, or the answer contradicts those facts,
   a template sentence is shown instead.
+- **Chat coach:** ask about a finished game in your own words ("Why was move 7 bad?", "What if I
+  had drawn the top left line?"). Gemini answers by calling tools that look the facts up with the
+  engine and the minimax search, and each answer shows what was looked up.
 - **Profile:** rating, games played, win rate, boxes given away per game and recent games. Any past game can be
   opened for review, even after a server restart.
 
@@ -56,6 +59,19 @@ Measured on a 3×3 board, 100 games per pairing (details in [docs/report/](docs/
 - Raising the simulation budget from 500 to 2000 adds almost no strength (51–49 head to head)
   and costs about 4× the time.
 
+**Chat coach** (`gemini-3.5-flash-lite`, 30 questions per run, answers checked against the facts the
+tools returned; an answer counts as correct only if every statement in it is supported):
+
+| Run | Right tool | Correct answer | Median time |
+|---|---|---|---|
+| First version | 30/30 | 22/30 (73%) | 3.1 s |
+| Improved, same questions | 30/30 | 30/30 | 1.9 s |
+| Improved, new games and wording | 30/30 | 30/30 | 1.9 s |
+
+The first version found the right facts but misreported them, mostly by calling a change in lead a
+number of boxes. The fix was clearer tool results and a stricter prompt. Every answer is in
+[docs/report/](docs/report/) (`chat_eval_*.csv`).
+
 ## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) and Node.js 20+.
@@ -70,7 +86,11 @@ Open http://localhost:5173. API docs: http://localhost:8000/docs.
 
 **AI explanations (optional):** copy `.env.example` to `.env` and set `GEMINI_API_KEY`
 ([get a free key](https://aistudio.google.com/apikey)). Without a key, the app shows template
-explanations. Never commit `.env`.
+explanations and the chat coach is unavailable. Never commit `.env`.
+
+This costs nothing on Gemini's free tier. Create the key in a project **without a billing
+account**: past the free limits, requests then fail instead of being charged. Google may use
+free-tier prompts to improve its products, so don't type anything private into the chat.
 
 **For a presentation:** `uv run python scripts/dev.py --demo` builds the web app once and serves
 everything from http://localhost:8000, with no auto-reload. Add `--port 8001` to use another
@@ -95,6 +115,9 @@ uv run ruff check . --fix                      # lint
 uv run ruff format .                           # format
 uv run python -m dnb.arena.run_arena --charts  # bot-vs-bot tournament + charts
 uv run python -m dnb.arena.sweep               # Monte Carlo simulation-budget sweep
+uv run --env-file .env python -m dnb.coach.chat_eval  # ask it 30 test questions (--set new: 30 more)
+uv run python -m dnb.coach.chat_label          # check the answers against the facts
+uv run python -m dnb.coach.chat_eval --score   # its score
 ```
 
 ## Project structure
@@ -105,7 +128,7 @@ dnb/
   bots/         Bot interface, registry ("minimax:depth=4"), random/greedy/minimax/montecarlo
   arena/        bot-vs-bot tournament, simulation sweep, charts
   difficulty/   levels, Elo rating, auto-adjust rule, player statistics
-  coach/        danger highlight, hints, move review, LLM explanations
+  coach/        danger highlight, hints, move review, LLM explanations, chat coach
   server/       FastAPI app, request/response schemas, SQLite game history
 web/            React + TypeScript + Vite client (Play, Review, Profile)
 scripts/        dev.py (one-command start), benchmarks
@@ -131,5 +154,7 @@ docs/           architecture, roadmap, per-person results
   your most recent game.
 - **The levels are not fully calibrated.** In the arena, Medium (minimax depth 2) is not
   clearly stronger than Easy (greedy), and Beginner was not measured.
+- **The chat coach was tested on simple questions only.** Each needs one main lookup and was asked
+  once, on a 3×3 board. Follow-up, vague and off-topic questions have not been measured.
 - **Reviews only go as deep as the minimax search.** Labels reflect a bounded search, not
   perfect play, and the coaching has not been evaluated with real players.
