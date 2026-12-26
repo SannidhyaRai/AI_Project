@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Game, type Level, type MoveReview, type Review as ReviewData } from "./api";
 import { Board } from "./Board";
+import { Chat } from "./Chat";
 import { opponentName, signed } from "./format";
 import { replay } from "./geometry";
 
@@ -157,6 +158,8 @@ export function Review({ game, levels, onPlayAgain }: Props) {
               </p>
             </section>
           </div>
+
+          <Chat key={game.id} gameId={game.id} moveNumber={selected + 1} />
 
           <ol className="move-list">
             {review.moves.map((m, i) => (

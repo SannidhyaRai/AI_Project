@@ -685,6 +685,65 @@ details input[list] {
   }
 }
 
+/* ---------- chat coach ---------- */
+
+.chat {
+  margin-top: 20px;
+}
+
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.chat-log p {
+  margin: 0;
+}
+
+.bubble {
+  max-width: 85%;
+  padding: 8px 12px;
+  border-radius: 10px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.bubble.coach {
+  align-self: flex-start;
+  background: var(--bg);
+}
+
+.bubble.player {
+  align-self: flex-end;
+  border: 1px solid var(--you);
+}
+
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 14px 0 10px;
+}
+
+.chat-suggestions button {
+  font-size: 0.85rem;
+  padding: 4px 10px;
+}
+
+.chat form {
+  display: flex;
+  gap: 8px;
+}
+
+.chat form input {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- profile ---------- */
 
 .tiles {
