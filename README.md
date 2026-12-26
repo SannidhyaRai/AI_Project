@@ -16,7 +16,7 @@ Semester project at Shiv Nadar University by a team of five. Original brief:
 | 2 | **Suhani Rohilla** | Monte Carlo bot and arena | Built the Monte Carlo bot with random and greedy rollouts. Built the bot-vs-bot arena, the simulation-budget sweep and the result charts. | `dnb/bots/montecarlo.py`, `dnb/arena/` |
 | 3 | **Raeena Kausar** | Adaptive difficulty | Defined the five difficulty levels, the Elo rating, the auto-adjust rule and player statistics. | `dnb/difficulty/` |
 | 4 | **Abhiraj Agarwal** | Hints and review | Built the danger highlight, the hint button, the post-game move review (Good / Okay / Mistake) and fact-checked LLM explanations of mistakes, plus their API endpoints. | `dnb/coach/` |
-| 5 | **Sannidhya Rai** | Web app and integration | Built the Play, Review and Profile screens (difficulty picker, board, hints, danger overlay). Added level-based games, game history and the stats endpoint to the FastAPI server, and the one-command demo mode. | `web/`, `dnb/server/`, `scripts/` |
+| 5 | **Sannidhya Rai** | Web app, integration and chat coach | Built the Play, Review and Profile screens (difficulty picker, board, hints, danger overlay). Added level-based games, game history and the stats endpoint to the FastAPI server, and the one-command demo mode. Built the chat coach, a Gemini agent that answers questions about a finished game by calling lookup tools, and its 60-question evaluation. | `web/`, `dnb/server/`, `scripts/`, `dnb/coach/` (chat coach) |
 
 ## Features
 
